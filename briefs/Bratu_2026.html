@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bratu et al. 2026: Estimates of neural health using cochlear implant digital twins correlate with speech recognition — Auditory Prosthetics Review</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1.25rem 4rem; line-height: 1.65; color: #1f2937; background: #fafafa; }
+    @media (prefers-color-scheme: dark) { body { color: #e5e7eb; background: #111827; } .card { background: #1f2937; border-color: #374151; } pre { background: #0f172a; } a { color: #60a5fa; } }
+    h1 { font-size: 1.55rem; line-height: 1.3; margin-bottom: 0.5rem; }
+    h2 { font-size: 1.2rem; margin-top: 1.75rem; border-bottom: 1px solid #d1d5db; padding-bottom: 0.25rem; }
+    h3 { font-size: 1.05rem; margin-top: 1.25rem; }
+    .meta { font-size: 0.95rem; color: #4b5563; margin-bottom: 1.5rem; }
+    .card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1rem 1.25rem; margin: 1.25rem 0; }
+    pre { white-space: pre-wrap; word-wrap: break-word; background: #f3f4f6; padding: 0.85rem; border-radius: 8px; font-size: 0.9rem; }
+    ul, ol { padding-left: 1.4rem; }
+    li { margin: 0.35rem 0; }
+  </style>
+</head>
+<body>
+  <p><a href="../rss.xml">Podcast RSS Feed</a></p>
+  <h1>Bratu et al. 2026: Estimates of neural health using cochlear implant digital twins correlate with speech recognition</h1>
+  <div class="meta"><p><strong>Citation:</strong> Bratu EL, DeFreese AJ, Berg KA, Wilson M, Moberly AC, Labadie RF, Noble JH. &quot;Estimates of neural health using cochlear implant digital twins correlate with speech recognition.&quot; IEEE Transactions template / arXiv:2609.38634 (2026).</p><p><strong>DOI / Paper:</strong> <a href="https://arxiv.org/abs/2609.38634">https://arxiv.org/abs/2609.38634</a></p></div>
+<section class="card"><h2>NotebookLM Customize Prompt (482 chars)</h2><pre>Senior CI journal club (IEEE/Hear Res tone). Sharp technical analogies welcome; zero fluff or echoing (&quot;great point&quot;). Use the 4-Act Brief as your own expertise (never mention &quot;brief&quot;/&quot;sources&quot;): 1) 60-90s full-spoiler BLUF &amp; preliminary verdict; 2) ~3m steelman—one host presents the authors' best case with clarifying questions; 3) pivot to critique (~80% core biophysics/DSP/clinical flaws, ~20% key stats/R-N caveats); 4) revisit verdict, decisive tests, Adopt/Replicate/Ignore.</pre></section>
+  <main class="card"><h2>EXECUTIVE DOSSIER &amp; PEER-REVIEW BRIEF (4-ACT TECHNICAL AUDIT)</h2>
+<p>Target Paper: Bratu EL, DeFreese AJ, Berg KA, Wilson M, Moberly AC, Labadie RF, Noble JH. &quot;Estimates of neural health using cochlear implant digital twins correlate with speech recognition.&quot; IEEE Transactions template / arXiv:2609.38634 (2026). Support: NIDCD R01DC014037; Vanderbilt IRB #150417.</p>
+<h2>SECTION 1: EXECUTIVE BOTTOM-LINE SUMMARY (BLUF)</h2>
+<p>Core Claim: Bratu and colleagues build a three-stage, patient-specific cochlear implant (CI) electro-neural interface &quot;digital twin&quot; from pre-/post-operative CT, clinical transimpedance voltages (SCINSEV), and eCAP Amplitude Growth Functions (AGFs) to estimate surviving auditory nerve fibers (N_f) across 75 fiber bundles. They report:</p>
+<ul>
+<li>Held-out Spread-of-Excitation (SOE) prediction median RMSE &lt; 50 uV (N = 29; worst case 215 uV).</li>
+<li>Digital-twin Neural Health Score (NHS) explaining 50-60% of speech recognition variance (R = 0.75-0.78).</li>
+<li>An average +10 percentage-point gain on CNC words in quiet after deactivating 2-6 contacts in N = 6 experienced users.</li>
+</ul>
+<p>Upfront Strengths:</p>
+<p>1. Mechanistic disentanglement: Unlike raw eCAP slopes that blur electrode-to-modiolus distance, tissue scarring, and nerve loss, the pipeline explicitly separates anatomy, volume conduction, and neural survival without cherry-picking out low-eCAP subjects.</p>
+<p>2. Strong cross-subject correlation in both quiet and +5 dB SNR multi-talker babble across 20+ recipients.</p>
+<p>Upfront Limitations:</p>
+<p>1. Biophysical &amp; inverse shortcuts: Metal electrodes are modeled with electrolytic fluid resistivity in the finite-difference solver; both threshold scaling s(f) and fiber counts N_f are fit to the same AGFs; and steady-state linear summation conflates anatomical fiber survival with neural synchrony.</p>
+<p>2. Missing simpler baselines &amp; weak pilot trial: The study never compares NHS against raw AGF slopes or CT electrode-to-modiolus distance alone on this same cohort, and the N = 6 remapping pilot is unblinded, quiet-only, lacks a control arm or p-value, and uses inconsistent 1-day to 2-week follow-ups.</p>
+<p>Preliminary Verdict: Replicate &amp; benchmark for CI researchers and R&amp;D teams; do NOT adopt clinically yet.</p>
+<h2>SECTION 2: THE AUTHORS' STRONGEST CASE (STEELMAN)</h2>
+<p>Why the Problem Matters: Clinical CI programming still leans heavily on behavioral loudness scaling and months of trial-and-error adaptation, while 30-50% of outcomes remain frustratingly variable. Objective eCAP measures (AGF slope, IPG effect) have long disappointed in routine practice because a small eCAP can mean dead neurons—or it can simply mean the electrode sits farther from the modiolus or behind a wall of basal fibrous tissue.</p>
+<p>How the Digital Twin Untangles It (Think of Mapping a Concert Hall):</p>
+<p>Trying to diagnose auditory nerve health from a raw eCAP is like judging how many violins are playing in a concert hall just by holding a microphone outside the stage door—you can't separate fewer musicians from thicker walls or a farther seat. Bratu et al. measure the room geometry and wall acoustics first, then solve for the musicians:</p>
+<p>1. Spatial Geometry (CT + Statistical Shape Model): A Statistical Shape Model built from 16 cadaver micro-CTs (36 um isotropic) reconstructs internal scala tympani, scala vestibuli, and modiolus boundaries unresolved in 0.2-0.4 mm clinical CT, paired with sub-voxel post-op electrode localization and 75 geodesic auditory nerve fiber (ANF) bundles.</p>
+<p>2. Electrical Room Acoustics (FDM + SCINSEV): Nine cadaver micro-CT tissue-class atlases are warped onto a 251 x 251 x 151 grid (72 um isotropic). Grid search tunes bulk fluid, bone, soft, and neural tissue resistivities against clinical SCINSEV measurements—and adds localized basal scar/tissue growth when adjacent basal voltages spike.</p>
+<p>3. Neural Health Inversion (gSEF + L-BFGS): Using generalized Schwarz-Eikhof-Frijns (gSEF) single-fiber action potentials scaled by reciprocity transfer resistances, PyTorch L-BFGS fits 12 smooth radial basis functions (RBFs) for surviving fiber counts N_f across 75 bundles to match measured AGFs.</p>
+<p>Why Their Evidence Is Compelling:</p>
+<ul>
+<li>Held-Out Validation (Exp 1): Trained strictly on AGFs, the model predicts held-out even-electrode SOE curves across 29 recipients with median RMSE &lt; 50 uV—demonstrating real spatial generalization.</li>
+<li>Inclusive Cohort (Exp 2): Unlike Zamaninezhad et al. (2023), who discarded low-eCAP ears (paring 24 ears down to 9), Bratu et al. kept all testable subjects and still captured 50-60% of speech variance—matching or exceeding intraoperative ECochG (~50%, Fitzpatrick et al., 2014).</li>
+<li>Biophysical Remapping Rationale (Exp 3): Instead of leaving high-interaction contacts active over dead regions, alternating deactivation of 2-6 contacts in the deepest N_f valley reduces current overlap and yielded +10 percentage points mean CNC gain in 5/6 users (all 6 kept the map).</li>
+</ul>
+<h2>SECTION 3: CORE SCIENTIFIC, BIOPHYSICAL &amp; CLINICAL CRITIQUE (~80% WEIGHT)</h2>
+<p>1. Numerical Boundary Shortcuts &amp; Ill-Posed Inverse Separation</p>
+<ul>
+<li>Metal-as-Fluid FDM Shortcut: To prevent numerical instability from large conductivity jumps, the silicone carrier is assigned as air and METAL ELECTRODE CONTACTS ARE ASSIGNED ELECTROLYTIC FLUID RESISTIVITY. Treating conductive platinum-iridium contacts as fluid violates equipotential boundary conditions at the electrode surface and distorts near-field current shunting.</li>
+<li>Atlas Reliance &amp; Basal Fibrosis Ambiguity: Scala boundaries and 2 um ANFs are atlas-inferred rather than directly imaged, and separating distributed bone/fluid resistivity changes from focal basal fibrous encapsulation using SCINSEV alone is an ill-posed inverse problem with no sensitivity analysis reported.</li>
+</ul>
+<p>2. Inverse Non-Identifiability &amp; Steady-State Synchrony Confound</p>
+<ul>
+<li>Parameter Coupling: A 4-RBF threshold scalar s(f) (capped at 2.5) scales gSEF thresholds against 1.5 * T_AGF(S) assuming a fixed 25% activation spread (sigma = T/4). Both s(f) and the 12-RBF fiber count N_f (only 12 degrees of freedom across 75 bundles) are calibrated from the EXACT SAME AGF recordings—making reduced excitability/demyelination nearly indistinguishable from reduced fiber count.</li>
+<li>Synchrony Confound: Equations (3)-(4) sum steady-state SFAP amplitudes linearly with zero refractoriness, facilitation, accommodation, or spike-timing jitter. In demyelinated ears, asynchronous firing cancels N1-P2 eCAPs even when fibers survive—so N_f conflates fiber survival with neural synchrony (consistent with the authors' note that N_f likely underestimates true counts).</li>
+</ul>
+<p>3. Missing Internal Ablation Baselines &amp; Scale-Dependent Validation</p>
+<ul>
+<li>Unnormalized SOE Error: Median RMSE &lt; 50 uV rewards subjects with small baseline eCAPs near the 20 uV noise floor; normalized RMSE (% peak) and curve-width (FWHM) correlation are missing.</li>
+<li>No Simpler Baseline on the Same 29 Cases: The paper never reports what R raw mean eCAP AGF slope, mean AGF threshold, SCINSEV profile, or CT electrode-to-modiolus distance alone achieves on these exact 29 subjects. Without that ablation, the incremental value of the heavy 3-stage machinery over raw AGFs remains unproven.</li>
+</ul>
+<p>4. Prospective Pilot Flaws &amp; Clinical/Engineering Translation Barriers</p>
+<ul>
+<li>Unblinded N = 6 Pilot: No blinding, no sham/random deactivation or CT-only IGCIP control, no p-value or confidence interval, quiet-only CNC testing (no AzBio noise outcomes despite channel interaction hitting noise hardest), and ultra-short non-uniform follow-ups (Acute, 1 day, 2 weeks—far shorter than the weeks-to-months adaptation window cited in Section I). On a 50-word CNC list, +10% is ~5 words, vulnerable to Hawthorne/practice effects.</li>
+<li>Single Manufacturer &amp; Unreported Compute: All 30 subjects used 22-contact arrays (Cochlear Nucleus); unproven on MED-EL (12-channel FSP/FS4) or Advanced Bionics (16-channel current steering). Total compute time (SSM + 9-atlas TPS + 251x251x151 FDM + gSEF + 2500-iter L-BFGS) is unreported, there is no integration path into Custom Sound Pro/MAESTRO/Target CI, and steady-state modeling ignores clinical 900-1800+ pps stimulation dynamics.</li>
+<li>Pediatric Radiation Paradox: Pitching the pipeline for children who cannot give behavioral feedback conflicts with requiring BOTH pre-op and post-op CT scans (ionizing radiation), alongside long chair times and loudness ceilings for full-array SCINSEV + 22-channel AGFs.</li>
+</ul>
+<h2>SECTION 4: HIGH-IMPACT STATISTICAL &amp; REPORTING CAVEATS (~20% WEIGHT)</h2>
+<p>1. Abstract vs. Results R/N Discrepancy: The Abstract reports word recognition R = 0.75 (p &lt; 1e-5, N = 29) and sentence-in-noise R = 0.78 (p &lt; 1e-4, N = 22). Yet Page 6 Results text reports 6-month CNC quiet R = 0.78 (N = 22, plus 7 later cases = 29) and 6-month AzBio +5 dB SNR R = 0.75 (N = 16, plus 5 later cases = 21, not 22). Thus the R values appear swapped between Abstract and Results, and the AzBio total sums to 21 rather than 22.</p>
+<p>2. Post-Hoc Metric &amp; Missing Cohort Context: Log-NHS (Eq. 9, M = 50, epsilon unspecified) was tuned to emphasize neural-health valleys with no cross-validation; 8-9 of 30 subjects lack AzBio scores (raising potential floor-exclusion questions); and age, duration of deafness, array type, scalar translocation, and datalogging hours are omitted.</p>
+<h2>SECTION 5: DECISIVE NEXT EXPERIMENTS &amp; FINAL VERDICT</h2>
+<p>Two Decisive Tests That Would Settle This:</p>
+<p>1. Internal Baseline Ablation: Publish R² for raw AGF slope, CT electrode-to-modiolus distance, and uncalibrated FDM vs. full digital-twin NHS on the same N = 29 cohort (and resolve the 21 vs. 22 / R swap).</p>
+<p>2. Blinded Crossover RCT: Randomize digital-twin contact deactivation vs. CT-only IGCIP and standard clinical map in &gt;= 25 recipients, measuring AzBio in noise after &gt;= 3 months of real-world acclimatization.</p>
+<p>Final Verdicts:</p>
+<ul>
+<li>CI Researchers &amp; R&amp;D: REPLICATE &amp; BENCHMARK. Strong unifying biophysical framework, but verify incremental gain over raw AGF + CT baselines, fix metal electrode boundary conditions, and add temporal synchrony dynamics.</li>
+<li>Clinical Audiologists: DO NOT ADOPT YET. Wait for blinded &gt;= 3-month speech-in-noise RCT data before deactivating 2-6 contacts clinically.</li>
+<li>Otologic Surgeons: INFORMATIONAL / REINFORCES SOFT SURGERY. Highlights how strongly neural survival and basal fibrosis (detectable via SCINSEV) drive outcomes, reinforcing atraumatic insertion while noting the unresolved post-op CT radiation trade-off.</li>
+</ul></main>
+</body>
+</html>
