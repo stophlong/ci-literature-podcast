@@ -718,13 +718,17 @@ function buildReleaseBodyText_(meta, briefUrl, nlmPrompt, briefText) {
   const lines = [];
   if (meta.citation) lines.push('Citation: ' + meta.citation);
   if (meta.doi) lines.push('Full Text / DOI: ' + meta.doi);
-  if (briefUrl) lines.push('Formatted 4-Act Brief: ' + briefUrl);
+  if (briefUrl) lines.push('Formatted 4-Act Brief (AI-Generated): ' + briefUrl);
   if (meta.notebook_url) lines.push('NotebookLM: ' + meta.notebook_url);
+  lines.push(
+    '',
+    'AI-Generated Brief Notice: This 4-Act technical peer-review brief and audio overview were AI-generated from the source PDF for journal-club discussion; verify all quantitative claims against the primary publication.'
+  );
   if (nlmPrompt) {
     lines.push('', '--- NotebookLM Customize Prompt (~500 chars) ---', nlmPrompt);
   }
   if (briefText) {
-    lines.push('', '--- Full 4-Act Source Brief ---', briefText);
+    lines.push('', '--- Full 4-Act Source Brief (AI-Generated) ---', briefText);
   }
   return lines.join('\n');
 }
@@ -739,13 +743,14 @@ function buildRssEpisodeHtml_(meta, briefUrl, nlmPrompt, briefText) {
     parts.push('<p><strong>Full Text / DOI:</strong> <a href="' + esc(meta.doi) + '">' + esc(meta.doi) + '</a></p>');
   }
   if (briefUrl) {
-    parts.push('<p><strong>Full Formatted 4-Act Brief (Web):</strong> <a href="' + esc(briefUrl) + '">' + esc(briefUrl) + '</a></p>');
+    parts.push('<p><strong>Full Formatted 4-Act Brief (AI-Generated, Web):</strong> <a href="' + esc(briefUrl) + '">' + esc(briefUrl) + '</a></p>');
   }
+  parts.push('<p><em>AI-Generated Brief Notice: This 4-Act technical peer-review brief and audio overview were AI-generated from the source PDF for journal-club discussion; verify all quantitative claims against the primary publication.</em></p>');
   if (nlmPrompt) {
     parts.push('<h3>NotebookLM Customize Prompt (' + nlmPrompt.length + ' chars)</h3><pre>' + esc(nlmPrompt) + '</pre>');
   }
   if (briefText) {
-    parts.push('<h3>Full 4-Act Source Brief</h3>' + markdownToSimpleHtml_(briefText));
+    parts.push('<h3>Full 4-Act Source Brief (AI-Generated)</h3>' + markdownToSimpleHtml_(briefText));
   }
   return parts.join('\n');
 }
@@ -763,6 +768,8 @@ function buildBriefHtmlPage_(meta, briefUrl) {
   const citationHtml = meta.citation
     ? '<p><strong>Citation:</strong> ' + esc(meta.citation) + '</p>'
     : '';
+  const aiBannerHtml =
+    '<section class="card ai-banner"><strong>AI-Generated Brief:</strong> This 4-Act technical peer-review brief (and accompanying NotebookLM audio overview) was AI-generated from the source PDF for journal-club discussion. Always verify figures, statistics, and clinical claims against the primary publication.</section>';
 
   return [
     '<!DOCTYPE html>',
@@ -770,16 +777,17 @@ function buildBriefHtmlPage_(meta, briefUrl) {
     '<head>',
     '  <meta charset="utf-8">',
     '  <meta name="viewport" content="width=device-width, initial-scale=1">',
-    '  <title>' + esc(title) + ' — Auditory Prosthetics Review</title>',
+    '  <title>' + esc(title) + ' — AI-Generated 4-Act Brief</title>',
     '  <style>',
     '    :root { color-scheme: light dark; }',
     '    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1.25rem 4rem; line-height: 1.65; color: #1f2937; background: #fafafa; }',
-    '    @media (prefers-color-scheme: dark) { body { color: #e5e7eb; background: #111827; } .card { background: #1f2937; border-color: #374151; } pre { background: #0f172a; } a { color: #60a5fa; } }',
+    '    @media (prefers-color-scheme: dark) { body { color: #e5e7eb; background: #111827; } .card { background: #1f2937; border-color: #374151; } .ai-banner { background: #1e293b; border-left-color: #60a5fa; } pre { background: #0f172a; } a { color: #60a5fa; } }',
     '    h1 { font-size: 1.55rem; line-height: 1.3; margin-bottom: 0.5rem; }',
     '    h2 { font-size: 1.2rem; margin-top: 1.75rem; border-bottom: 1px solid #d1d5db; padding-bottom: 0.25rem; }',
     '    h3 { font-size: 1.05rem; margin-top: 1.25rem; }',
     '    .meta { font-size: 0.95rem; color: #4b5563; margin-bottom: 1.5rem; }',
     '    .card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 1rem 1.25rem; margin: 1.25rem 0; }',
+    '    .ai-banner { border-left: 4px solid #2563eb; background: #eff6ff; font-size: 0.92rem; }',
     '    pre { white-space: pre-wrap; word-wrap: break-word; background: #f3f4f6; padding: 0.85rem; border-radius: 8px; font-size: 0.9rem; }',
     '    ul, ol { padding-left: 1.4rem; }',
     '    li { margin: 0.35rem 0; }',
@@ -789,8 +797,9 @@ function buildBriefHtmlPage_(meta, briefUrl) {
     '  <p><a href="../rss.xml">Podcast RSS Feed</a></p>',
     '  <h1>' + esc(title) + '</h1>',
     '  <div class="meta">' + citationHtml + doiHtml + '</div>',
+    aiBannerHtml,
     promptHtml,
-    '  <main class="card">' + briefHtml + '</main>',
+    '  <main class="card"><h2>Full 4-Act Source Brief (AI-Generated)</h2>' + briefHtml + '</main>',
     '</body>',
     '</html>'
   ].join('\n');
