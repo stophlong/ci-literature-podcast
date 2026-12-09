@@ -264,14 +264,35 @@ function sendFallbackAlertsIfStale_(queueFolder, jsonFiles) {
 }
 
 /**
- * Discovers active Gemini models on the key, preferring Pro models BEFORE Flash.
+ * Scores Gemini model candidates so active Gemini 3.x+ Pro/Flash models rank above
+ * deprecated 2.x models (e.g., gemini-2.5-pro returns 404 for new API keys).
  */
-function discoverGeminiModel(apiKey) {
+function scoreGeminiCandidate_(modelName) {
+  const lower = String(modelName || '').toLowerCase();
+  if (/gemini-2\.[05]-pro/.test(lower)) return -50000;
+  const m = lower.match(/gemini-(\d+)(?:\.(\d+))?/);
+  const verScore = m ? (parseInt(m[1], 10) * 100 + parseInt(m[2] || '0', 10)) : 100;
+  let score = verScore * 1000;
+  if (/pro/.test(lower)) score += 400;
+  else if (/flash-lite|lite/.test(lower)) score += 100;
+  else if (/flash/.test(lower)) score += 300;
+  if (/preview/.test(lower)) score -= 20;
+  if (/exp/.test(lower)) score -= 30;
+  if (/latest/.test(lower)) score -= 10;
+  return score;
+}
+
+/**
+ * Discovers active Gemini models on the key, ranked best-first with automatic fallback.
+ */
+function discoverGeminiModels_(apiKey) {
   const versions = ['v1beta', 'v1'];
+  const seen = {};
+  const candidates = [];
 
   for (let v = 0; v < versions.length; v++) {
     const ver = versions[v];
-    const listUrl = 'https://generativelanguage.googleapis.com/' + ver + '/models?key=' + apiKey;
+    const listUrl = 'https://generativelanguage.googleapis.com/' + ver + '/models?pageSize=200&key=' + apiKey;
     try {
       const res = UrlFetchApp.fetch(listUrl, { muteHttpExceptions: true });
       if (res.getResponseCode() !== 200) continue;
@@ -279,43 +300,65 @@ function discoverGeminiModel(apiKey) {
       const data = JSON.parse(res.getContentText());
       if (!data.models || !data.models.length) continue;
 
-      const supported = data.models
+      const filtered = data.models
         .filter(function (m) {
           const methods = m.supportedGenerationMethods || [];
           const name = (m.name || '').toLowerCase();
           return methods.indexOf('generateContent') !== -1 &&
-            name.indexOf('tts') === -1 &&
-            name.indexOf('embedding') === -1 &&
-            name.indexOf('imagen') === -1 &&
-            name.indexOf('veo') === -1;
+            name.indexOf('gemini') !== -1 &&
+            !/tts|embedding|imagen|veo|aqa|robotics|computer-use|audio|image|gemma|live/.test(name);
         })
-        .map(function (m) { return m.name.replace('models/', ''); });
+        .map(function (m) { return m.name.replace(/^models\//, ''); });
 
-      if (supported.length > 0) {
-        const chosen =
-          supported.find(function (m) { return /gemini-2\.5-pro/i.test(m) && !/exp/i.test(m); }) ||
-          supported.find(function (m) { return /gemini-2\.5-pro/i.test(m); }) ||
-          supported.find(function (m) { return /pro/i.test(m) && !/vision/i.test(m); }) ||
-          supported.find(function (m) { return /gemini-2\.5-flash/i.test(m); }) ||
-          supported.find(function (m) { return /flash/i.test(m); }) ||
-          supported[0];
-        Logger.log('Selected Gemini model (' + ver + '): ' + chosen);
-        return { model: chosen, apiVersion: ver };
+      for (let i = 0; i < filtered.length; i++) {
+        const modelName = filtered[i];
+        if (!seen[modelName]) {
+          seen[modelName] = true;
+          candidates.push({
+            model: modelName,
+            apiVersion: ver,
+            score: scoreGeminiCandidate_(modelName)
+          });
+        }
       }
     } catch (e) {
       Logger.log('ListModels (' + ver + ') check error: ' + e.message);
     }
   }
 
-  return { model: 'gemini-2.5-pro', apiVersion: 'v1beta' };
+  candidates.sort(function (a, b) { return b.score - a.score; });
+
+  const defaults = [
+    { model: 'gemini-3.8-flash', apiVersion: 'v1beta' },
+    { model: 'gemini-3.5-pro', apiVersion: 'v1beta' },
+    { model: 'gemini-2.5-flash', apiVersion: 'v1beta' }
+  ];
+  for (let d = 0; d < defaults.length; d++) {
+    if (!seen[defaults[d].model]) {
+      seen[defaults[d].model] = true;
+      candidates.push(defaults[d]);
+    }
+  }
+
+  const finalList = candidates.slice(0, 8).map(function (c) {
+    return { model: c.model, apiVersion: c.apiVersion };
+  });
+  Logger.log('Gemini model candidates: ' + finalList.slice(0, 5).map(function (c) { return c.model + ' (' + c.apiVersion + ')'; }).join(', '));
+  return finalList;
 }
 
 /**
- * Calls Gemini Pro with the native PDF (inlineData) to generate the 4-Act Source Brief + tailored NLM prompt.
+ * Backward-compatible single-model selector wrapper.
+ */
+function discoverGeminiModel(apiKey) {
+  return discoverGeminiModels_(apiKey)[0];
+}
+
+/**
+ * Calls Gemini with the native PDF (inlineData) to generate the 4-Act Source Brief + tailored NLM prompt.
  */
 function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
-  const target = discoverGeminiModel(apiKey);
-  const url = 'https://generativelanguage.googleapis.com/' + target.apiVersion + '/models/' + target.model + ':generateContent?key=' + apiKey;
+  const candidates = discoverGeminiModels_(apiKey);
 
   const systemPrompt = [
     'You are a senior cochlear implant (CI) scientist, auditory electrophysiologist, and IEEE TBME / Hearing Research peer reviewer.',
@@ -365,28 +408,45 @@ function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
     contentParts.push({ text: 'Paper text (fallback OCR extract due to >20MB PDF):\n\n' + extracted.slice(0, 120000) });
   }
 
-  const payload = {
+  const payloadStr = JSON.stringify({
     contents: [{ parts: contentParts }],
     generationConfig: {
       temperature: 0.25,
       responseMimeType: 'application/json'
     }
-  };
-
-  const res = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true
   });
 
-  if (res.getResponseCode() !== 200) {
-    throw new Error('Gemini API Error (HTTP ' + res.getResponseCode() + '): ' + res.getContentText());
+  let lastError = null;
+  for (let c = 0; c < candidates.length; c++) {
+    const target = candidates[c];
+    const url = 'https://generativelanguage.googleapis.com/' + target.apiVersion + '/models/' + target.model + ':generateContent?key=' + apiKey;
+    const res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: payloadStr,
+      muteHttpExceptions: true
+    });
+
+    const code = res.getResponseCode();
+    if (code === 200) {
+      Logger.log('Succeeded with Gemini model (' + target.apiVersion + '): ' + target.model);
+      const data = JSON.parse(res.getContentText());
+      const rawJson = String(data.candidates[0].content.parts[0].text || '')
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      return JSON.parse(rawJson);
+    }
+
+    lastError = 'Gemini API Error [' + target.model + '] (HTTP ' + code + '): ' + res.getContentText();
+    Logger.log(lastError);
+    if (code === 404 || code === 403 || code === 429 || code === 400) {
+      continue;
+    }
+    throw new Error(lastError);
   }
 
-  const data = JSON.parse(res.getContentText());
-  const rawJson = data.candidates[0].content.parts[0].text;
-  return JSON.parse(rawJson);
+  throw new Error(lastError || 'All Gemini model candidates failed.');
 }
 
 function extractTextFromPdf_(pdfBlob, baseName) {
