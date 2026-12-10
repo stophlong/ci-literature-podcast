@@ -18,7 +18,7 @@
  * 3. Publishing Engine:
  *    Scans top-level CI_Podcast_Drop for completed <Base>.json + <Base>.(m4a|mp3) pairs.
  *    Publishes briefs/<Base>.html to GitHub Pages, creates an idempotent GitHub Release (.m4a audio/mp4 or .mp3 audio/mpeg),
- *    updates rss.xml with Citation, DOI, brief permalink, exact ~500-char prompt, and FULL 4-Act Brief
+ *    updates rss.xml with Citation, DOI, GitHub brief link, Gemini model/prompt, run timestamp, and NotebookLM prompt
  *    inside BOTH <description> and <content:encoded>, and moves all related files into Processed/.
  */
 
@@ -186,6 +186,11 @@ function processQueuedPdfs_(queueFolder) {
     const briefMd = pkg.brief_markdown || briefPlain;
     const nlmPrompt = enforceCustomizePromptLimit_(pkg.nlm_prompt || buildDefaultFourActPrompt_(canonicalBase));
 
+    const geminiPromptText = pkg._gemini_prompt || getGeminiBriefSystemPrompt_();
+    const geminiModelId = pkg._gemini_model || '';
+    const geminiModelLabel = formatGeminiModelDisplayName_(geminiModelId);
+    const runTimestamp = new Date().toISOString();
+
     const briefUrl = 'https://' + CONFIG.GITHUB_USER + '.github.io/' + CONFIG.GITHUB_REPO + '/briefs/' + encodeURIComponent(canonicalBase) + '.html';
     const metaJson = {
       base_name: canonicalBase,
@@ -195,11 +200,14 @@ function processQueuedPdfs_(queueFolder) {
       citation: pkg.citation || '',
       doi: pkg.doi || '',
       nlm_prompt: nlmPrompt,
+      gemini_model: geminiModelId,
+      gemini_model_label: geminiModelLabel,
+      gemini_prompt: geminiPromptText,
       brief_markdown: briefMd,
       brief_plain_text: briefPlain,
       brief_url: briefUrl,
       notebook_url: '',
-      generated_at: new Date().toISOString(),
+      generated_at: runTimestamp,
       fallback_email_sent: false
     };
 
@@ -355,12 +363,10 @@ function discoverGeminiModel(apiKey) {
 }
 
 /**
- * Calls Gemini with the native PDF (inlineData) to generate the 4-Act Source Brief + tailored NLM prompt.
+ * Returns the system prompt used by Gemini to generate the 4-Act Source Brief and NLM Customize prompt.
  */
-function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
-  const candidates = discoverGeminiModels_(apiKey);
-
-  const systemPrompt = [
+function getGeminiBriefSystemPrompt_() {
+  return [
     'You are a senior cochlear implant (CI) scientist, auditory electrophysiologist, and IEEE TBME / Hearing Research peer reviewer.',
     'Analyze the attached peer-reviewed paper (including figures, scatter plots, boxplots, and tables) and produce a structured JSON object.',
     '',
@@ -394,6 +400,33 @@ function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
     '  "brief_plain_text": "Clean plain-text version of the exact same 5-section brief"',
     '}'
   ].join('\n');
+}
+
+function formatGeminiModelDisplayName_(modelId) {
+  const raw = String(modelId || '').trim();
+  if (!raw) return 'Google Gemini';
+  const pretty = raw
+    .split('-')
+    .map(function (tok) {
+      return tok ? (tok.charAt(0).toUpperCase() + tok.slice(1)) : '';
+    })
+    .join(' ');
+  const prefixed = /^google\b/i.test(pretty) ? pretty : ('Google ' + pretty);
+  return prefixed + ' (' + raw + ')';
+}
+
+function formatRunTimestamp_(isoStr) {
+  let dt = isoStr ? new Date(isoStr) : new Date();
+  if (isNaN(dt.getTime())) dt = new Date();
+  return Utilities.formatDate(dt, 'America/Denver', 'yyyy-MM-dd HH:mm:ss z');
+}
+
+/**
+ * Calls Gemini with the native PDF (inlineData) to generate the 4-Act Source Brief + tailored NLM prompt.
+ */
+function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
+  const candidates = discoverGeminiModels_(apiKey);
+  const systemPrompt = getGeminiBriefSystemPrompt_();
 
   const pdfBytes = pdfBlob.getBytes();
   const contentParts = [{ text: systemPrompt }];
@@ -434,10 +467,13 @@ function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
       Logger.log('Succeeded with Gemini model (' + target.apiVersion + '): ' + target.model);
       const data = JSON.parse(res.getContentText());
       const rawJson = String(data.candidates[0].content.parts[0].text || '')
-        .replace(/^```(?:json)?\s*/i, '')
-        .replace(/\s*```$/, '')
+        .replace(/^\`\`\`(?:json)?\s*/i, '')
+        .replace(/\s*\`\`\`$/, '')
         .trim();
-      return JSON.parse(rawJson);
+      const parsed = JSON.parse(rawJson);
+      parsed._gemini_model = target.model;
+      parsed._gemini_prompt = systemPrompt;
+      return parsed;
     }
 
     lastError = 'Gemini API Error [' + target.model + '] (HTTP ' + code + '): ' + res.getContentText();
@@ -595,7 +631,7 @@ function processEpisodePair_(baseName, jsonFile, audioFile, extraDropFiles, queu
     throw uploadErr;
   }
 
-  // 4. Update rss.xml with full inline prompt + full 4-Act brief + GitHub Pages link
+  // 4. Update rss.xml with prompts, model, run timestamp, and GitHub Pages link (full brief stays on HTML page)
   const rssHtmlBody = buildRssEpisodeHtml_(meta, briefUrl, nlmPrompt, briefText);
   updateRssXml_(meta.title || canonicalBase, rssHtmlBody, publicAudioUrl, audioFile.getSize(), mimeType, tag, githubToken);
 
@@ -722,11 +758,16 @@ function buildReleaseBodyText_(meta, briefUrl, nlmPrompt, briefText) {
   const safeDoi = sanitizeHttpUrl_(meta.doi);
   const safeBriefUrl = sanitizeHttpUrl_(briefUrl);
   const safeNotebookUrl = sanitizeHttpUrl_(meta.notebook_url);
+  const modelLabel = meta.gemini_model_label || formatGeminiModelDisplayName_(meta.gemini_model);
+  const runTimeLabel = formatRunTimestamp_(meta.generated_at);
+  const geminiPrompt = meta.gemini_prompt || getGeminiBriefSystemPrompt_();
   const lines = [];
   if (meta.citation) lines.push('Citation: ' + meta.citation);
   if (safeDoi) lines.push('Full Text / DOI: ' + safeDoi);
-  if (safeBriefUrl) lines.push('Formatted 4-Act Brief (AI-Generated): ' + safeBriefUrl);
+  if (safeBriefUrl) lines.push('Full 4-Act Briefing Document (AI-Generated): ' + safeBriefUrl);
   if (safeNotebookUrl) lines.push('NotebookLM: ' + safeNotebookUrl);
+  lines.push('Brief Model Used: ' + modelLabel);
+  lines.push('Run Date / Time: ' + runTimeLabel);
   lines.push(
     '',
     'AI-Generated Brief Notice: This 4-Act technical peer-review brief and audio overview were AI-generated from the source PDF for journal-club discussion; verify all quantitative claims against the primary publication.'
@@ -734,16 +775,23 @@ function buildReleaseBodyText_(meta, briefUrl, nlmPrompt, briefText) {
   if (nlmPrompt) {
     lines.push('', '--- NotebookLM Customize Prompt (~500 chars) ---', nlmPrompt);
   }
+  if (geminiPrompt) {
+    lines.push('', '--- Gemini Brief Generation Prompt ---', geminiPrompt);
+  }
   if (briefText) {
     lines.push('', '--- Full 4-Act Source Brief (AI-Generated) ---', briefText);
   }
   return lines.join('\n');
 }
 
-function buildRssEpisodeHtml_(meta, briefUrl, nlmPrompt, briefText) {
+function buildRssEpisodeHtml_(meta, briefUrl, nlmPrompt, _briefText) {
   const esc = escapeHtml_;
   const safeDoi = sanitizeHttpUrl_(meta.doi);
   const safeBriefUrl = sanitizeHttpUrl_(briefUrl);
+  const safeNotebookUrl = sanitizeHttpUrl_(meta.notebook_url);
+  const modelLabel = meta.gemini_model_label || formatGeminiModelDisplayName_(meta.gemini_model);
+  const runTimeLabel = formatRunTimestamp_(meta.generated_at);
+  const geminiPrompt = meta.gemini_prompt || getGeminiBriefSystemPrompt_();
   const parts = [];
   if (meta.citation) {
     parts.push('<p><strong>Citation:</strong> ' + esc(meta.citation) + '</p>');
@@ -752,14 +800,19 @@ function buildRssEpisodeHtml_(meta, briefUrl, nlmPrompt, briefText) {
     parts.push('<p><strong>Full Text / DOI:</strong> <a href="' + esc(safeDoi) + '">' + esc(safeDoi) + '</a></p>');
   }
   if (safeBriefUrl) {
-    parts.push('<p><strong>Full Formatted 4-Act Brief (AI-Generated, Web):</strong> <a href="' + esc(safeBriefUrl) + '">' + esc(safeBriefUrl) + '</a></p>');
+    parts.push('<p><strong>Full 4-Act Briefing Document (AI-Generated, GitHub):</strong> <a href="' + esc(safeBriefUrl) + '">' + esc(safeBriefUrl) + '</a></p>');
   }
+  if (safeNotebookUrl) {
+    parts.push('<p><strong>NotebookLM:</strong> <a href="' + esc(safeNotebookUrl) + '">' + esc(safeNotebookUrl) + '</a></p>');
+  }
+  parts.push('<p><strong>Brief Model Used:</strong> ' + esc(modelLabel) + '</p>');
+  parts.push('<p><strong>Run Date / Time:</strong> ' + esc(runTimeLabel) + '</p>');
   parts.push('<p><em>AI-Generated Brief Notice: This 4-Act technical peer-review brief and audio overview were AI-generated from the source PDF for journal-club discussion; verify all quantitative claims against the primary publication.</em></p>');
   if (nlmPrompt) {
-    parts.push('<h3>NotebookLM Customize Prompt (' + nlmPrompt.length + ' chars)</h3><pre>' + esc(nlmPrompt) + '</pre>');
+    parts.push('<h3>NotebookLM Prompt (' + nlmPrompt.length + ' chars)</h3><pre>' + esc(nlmPrompt) + '</pre>');
   }
-  if (briefText) {
-    parts.push('<h3>Full 4-Act Source Brief (AI-Generated)</h3>' + markdownToSimpleHtml_(briefText));
+  if (geminiPrompt) {
+    parts.push('<h3>Gemini Brief Prompt</h3><pre>' + esc(geminiPrompt) + '</pre>');
   }
   return parts.join('\n');
 }
@@ -769,7 +822,11 @@ function buildBriefHtmlPage_(meta, briefUrl) {
   const title = meta.title || meta.base_name || 'CI Literature Brief';
   const briefHtml = markdownToSimpleHtml_(meta.brief_markdown || meta.brief_plain_text || meta.summary || '');
   const promptHtml = meta.nlm_prompt
-    ? '<section class="card"><h2>NotebookLM Customize Prompt (' + meta.nlm_prompt.length + ' chars)</h2><pre>' + esc(meta.nlm_prompt) + '</pre></section>'
+    ? '<section class="card"><h2>NotebookLM Prompt (' + meta.nlm_prompt.length + ' chars)</h2><pre>' + esc(meta.nlm_prompt) + '</pre></section>'
+    : '';
+  const geminiPrompt = meta.gemini_prompt || getGeminiBriefSystemPrompt_();
+  const geminiPromptHtml = geminiPrompt
+    ? '<section class="card"><h2>Gemini Brief Prompt</h2><pre>' + esc(geminiPrompt) + '</pre></section>'
     : '';
   const safeDoi = sanitizeHttpUrl_(meta.doi);
   const doiHtml = safeDoi
@@ -778,6 +835,10 @@ function buildBriefHtmlPage_(meta, briefUrl) {
   const citationHtml = meta.citation
     ? '<p><strong>Citation:</strong> ' + esc(meta.citation) + '</p>'
     : '';
+  const modelLabel = meta.gemini_model_label || formatGeminiModelDisplayName_(meta.gemini_model);
+  const runTimeLabel = formatRunTimestamp_(meta.generated_at);
+  const modelHtml = '<p><strong>Brief Model Used:</strong> ' + esc(modelLabel) + '</p>';
+  const runTimeHtml = '<p><strong>Run Date / Time:</strong> ' + esc(runTimeLabel) + '</p>';
   const aiBannerHtml =
     '<section class="card ai-banner"><strong>AI-Generated Brief:</strong> This 4-Act technical peer-review brief (and accompanying NotebookLM audio overview) was AI-generated from the source PDF for journal-club discussion. Always verify figures, statistics, and clinical claims against the primary publication.</section>';
 
@@ -806,9 +867,10 @@ function buildBriefHtmlPage_(meta, briefUrl) {
     '<body>',
     '  <p><a href="../rss.xml">Podcast RSS Feed</a></p>',
     '  <h1>' + esc(title) + '</h1>',
-    '  <div class="meta">' + citationHtml + doiHtml + '</div>',
+    '  <div class="meta">' + citationHtml + doiHtml + modelHtml + runTimeHtml + '</div>',
     aiBannerHtml,
     promptHtml,
+    geminiPromptHtml,
     '  <main class="card"><h2>Full 4-Act Source Brief (AI-Generated)</h2>' + briefHtml + '</main>',
     '</body>',
     '</html>'
