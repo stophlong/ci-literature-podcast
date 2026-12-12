@@ -32,6 +32,8 @@ const CONFIG = {
   GMAIL_QUERY: 'from:(clong@cochlear.com OR stophlong@gmail.com) (subject:"pdf to podcast" OR subject:"pdf-to-podcast") has:attachment filename:pdf -label:ci-podcast-ingested',
   FALLBACK_EMAIL_TO: 'stophlong@gmail.com',
   FALLBACK_EMAIL_DELAY_HOURS: 2,
+  // Preferred Gemini model for 4-Act brief generation (falls back to other discovered models on error).
+  PREFERRED_GEMINI_MODEL: 'gemini-4-neon',
 
   // Store secrets in Apps Script -> Project Settings -> Script Properties (GITHUB_TOKEN, GEMINI_API_KEY).
   // Fallback properties below remain placeholders in source control.
@@ -336,6 +338,15 @@ function discoverGeminiModels_(apiKey) {
 
   candidates.sort(function (a, b) { return b.score - a.score; });
 
+  // Force the preferred model to the front of the list (even if ListModels omitted it).
+  const preferred = String(CONFIG.PREFERRED_GEMINI_MODEL || '').trim();
+  if (preferred) {
+    const idx = candidates.findIndex(function (c) { return c.model === preferred; });
+    const prefEntry = idx >= 0 ? candidates.splice(idx, 1)[0] : { model: preferred, apiVersion: 'v1beta' };
+    candidates.unshift(prefEntry);
+    seen[preferred] = true;
+  }
+
   const defaults = [
     { model: 'gemini-3.8-flash', apiVersion: 'v1beta' },
     { model: 'gemini-3.5-pro', apiVersion: 'v1beta' },
@@ -467,8 +478,8 @@ function generateFourActBriefFromPdf_(pdfBlob, baseName, apiKey) {
       Logger.log('Succeeded with Gemini model (' + target.apiVersion + '): ' + target.model);
       const data = JSON.parse(res.getContentText());
       const rawJson = String(data.candidates[0].content.parts[0].text || '')
-        .replace(/^\`\`\`(?:json)?\s*/i, '')
-        .replace(/\s*\`\`\`$/, '')
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '')
         .trim();
       const parsed = JSON.parse(rawJson);
       parsed._gemini_model = target.model;
